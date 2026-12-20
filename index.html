@@ -527,10 +527,11 @@ for(const x of SQ.g)if(x.capo&&!x.codice){x.codice='0011';x.num=null;salvaSQ()}
 /* Yassine è l'unico che aggiunge, modifica e toglie giocatori; entra con il codice 0011 (non si vede da nessuna parte) */
 if(!SQ.g.some(x=>x.capo)){const y=SQ.g.find(x=>String(x.nome).toLowerCase().trim()==='yassine');if(y)y.capo=true;else SQ.g.unshift({id:'yassine',nome:'Yassine',num:null,codice:'0011',capo:true});salvaSQ()}
 /* SICUREZZA: l'accesso vale solo finché l'app resta aperta. Se la chiudi, esci o la lasci in sottofondo per più di 2 minuti, chiede di nuovo nome e numero. */
-const SESS='allenaok-sessione',VIA='allenaok-via',MAX_VIA=2*60*1000;
+const SESS='allenaok-sessione',VIA='allenaok-via',COD='allenaok-cod',MAX_VIA=2*60*1000;
 if(SQ.cur){SQ.cur=null;salvaSQ()}/* le versioni vecchie ricordavano l'accesso per sempre */
 let CUR=null;try{CUR=sessionStorage.getItem(SESS);const via=+(sessionStorage.getItem(VIA)||0);if(CUR&&via&&Date.now()-via>MAX_VIA){CUR=null;sessionStorage.removeItem(SESS)}sessionStorage.removeItem(VIA)}catch(e){CUR=null}
-function chiudiSessione(){try{sessionStorage.removeItem(SESS);sessionStorage.removeItem(VIA)}catch(e){}}
+function chiudiSessione(){try{sessionStorage.removeItem(SESS);sessionStorage.removeItem(VIA);sessionStorage.removeItem(COD)}catch(e){}}
+function sessCod(){try{return sessionStorage.getItem(COD)||''}catch(e){return''}}
 const IO=SQ.g.find(x=>x.id===CUR)||null;
 const LS=IO?'allenaok-p-'+IO.id:'allenaok-nessuno';
 const normN=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
@@ -541,7 +542,17 @@ let GH=null;try{GH=JSON.parse(localStorage.getItem(LSG)||'null')}catch(e){}
 GH=Object.assign({owner:'',repo:'allenamento-dati',token:'',branch:'main',sync:{},sporco:{},sq:null,err:''},GH||{});
 let ghTimer=null,ghBusy=false;const REMOTI={};
 function salvaGH(){try{localStorage.setItem(LSG,JSON.stringify(GH))}catch(e){}}
-function ghOk(){return !!(GH.owner&&GH.repo&&GH.token)}
+/* ---------- SERVER DELLA SQUADRA (Cloudflare) ----------
+   L'indirizzo sta in config.json, nel repository del sito. Il token di GitHub sta solo nel server. */
+let SRV='';try{SRV=localStorage.getItem('allenaok-server')||''}catch(e){}
+const CFG=(async()=>{try{const r=await fetch('config.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();const u=String((j&&j.server)||'').trim().replace(/\/+$/,'');
+ if(u===''||/^https:\/\/[^\s"'<>]+$/.test(u)){SRV=u;try{localStorage.setItem('allenaok-server',u)}catch(e){}}}catch(e){}})();
+async function srv(body){let r;
+ try{r=await fetch(SRV,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(Object.assign({nome:IO?IO.nome:'',codice:sessCod()},body))})}
+ catch(e){const x=new Error('nessuna connessione: riprovo appena torna internet');x.rete=true;throw x}
+ let j=null;try{j=await r.json()}catch(e){}
+ if(!r.ok||!j||j.errore){const e=new Error((j&&j.errore)||('il server ha risposto con errore '+r.status));e.status=r.status;throw e}return j}
+function ghOk(){return !!(SRV||(GH.owner&&GH.repo&&GH.token))}
 const b64e=s=>btoa(unescape(encodeURIComponent(s)));
 const b64d=s=>decodeURIComponent(escape(atob(String(s).replace(/\s/g,''))));
 function quandoBreve(ts){if(!ts)return'mai';const d=new Date(ts),o=dIso(d),h=pad(d.getHours())+':'+pad(d.getMinutes());return o===OGGI?'oggi alle '+h:o===add(OGGI,-1)?'ieri alle '+h:'il '+d.getDate()+'/'+(d.getMonth()+1)+' alle '+h}
@@ -550,9 +561,9 @@ async function ghApi(path,opt){opt=opt||{};let r;
  try{r=await fetch('https://api.github.com/repos/'+encodeURIComponent(GH.owner.trim())+'/'+encodeURIComponent(GH.repo.trim())+path,{method:opt.method||'GET',body:opt.body,cache:'no-store',headers:Object.assign({Accept:'application/vnd.github+json',Authorization:'Bearer '+GH.token.trim()},opt.body?{'Content-Type':'application/json'}:{})})}
  catch(e){const x=new Error('nessuna connessione: riprovo appena torna internet');x.rete=true;throw x}
  let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j}}
-async function ghLeggi(file,ref){const r=await ghApi('/contents/'+file+'?ref='+encodeURIComponent(ref||GH.branch));if(r.status===404)return{nf:true};if(!r.ok)throw ghErr(r);
+async function ghLeggi(file,ref){if(SRV){const j=await srv({azione:'leggi',file,ref:ref||''});return j.nf?{nf:true}:{sha:j.sha,data:j.data}}const r=await ghApi('/contents/'+file+'?ref='+encodeURIComponent(ref||GH.branch));if(r.status===404)return{nf:true};if(!r.ok)throw ghErr(r);
  let data=null;try{data=JSON.parse(b64d(r.j.content))}catch(e){throw new Error('il file su GitHub è danneggiato')}return{sha:r.j.sha,data}}
-async function ghScrivi(file,obj,sha,msg){const body={message:msg,content:b64e(JSON.stringify(obj)),branch:GH.branch};if(sha)body.sha=sha;
+async function ghScrivi(file,obj,sha,msg){if(SRV){const j=await srv({azione:'scrivi',file,data:obj,sha:sha||'',msg});return j.conflitto?{conflitto:true}:{sha:j.sha}}const body={message:msg,content:b64e(JSON.stringify(obj)),branch:GH.branch};if(sha)body.sha=sha;
  let r=await ghApi('/contents/'+file,{method:'PUT',body:JSON.stringify(body)});
  if(r.status===422&&/branch/i.test((r.j&&r.j.message)||'')){delete body.branch;r=await ghApi('/contents/'+file,{method:'PUT',body:JSON.stringify(body)})}
  if(r.status===409||(r.status===422&&/sha/i.test((r.j&&r.j.message)||'')))return{conflitto:true};if(!r.ok)throw ghErr(r);return{sha:r.j.content.sha}}
@@ -560,7 +571,7 @@ const fileDi=id=>'dati/'+id+'.json';
 function pacchetto(){return{app:'Allena.ok',versione:2,giocatore:{id:IO.id,nome:IO.nome,num:IO.num},salvato:new Date().toISOString(),dati:D}}
 function numAll(d){let n=0;for(const s in (d&&d.giorni)||{})if((d.giorni[s].voci||[]).some(v=>(v.serie||[]).some(x=>x.ok)))n++;return n}
 function statoGH(t){const el=document.getElementById('stato');if(!el)return;let s='Dati salvati su questo telefono';
- if(ghOk()&&IO){const st=GH.sync[IO.id];s+=' · GitHub: '+(t||(GH.err?'⚠ '+GH.err:!st?'da collegare (tocca Backup)':GH.sporco[IO.id]?'modifiche da salvare…':'salvato '+quandoBreve(st.at)+' ✓'))}
+ if(ghOk()&&IO){const st=GH.sync[IO.id];s+=(SRV?' · Backup: ':' · GitHub: ')+(t||(GH.err?'⚠ '+GH.err:!st?'da collegare (tocca Backup)':GH.sporco[IO.id]?'modifiche da salvare…':'salvato '+quandoBreve(st.at)+' ✓'))}
  el.textContent=s}
 function ghPianifica(){if(!IO)return;GH.sporco[IO.id]=true;salvaGH();if(!ghOk())return;clearTimeout(ghTimer);ghTimer=setTimeout(()=>ghBackup(false),15000);statoGH()}
 async function ghBackup(manuale,muto){
@@ -606,7 +617,8 @@ async function ghAvvio(){if(!ghOk()||!IO)return;statoGH('controllo…');
   if(ex.sha!==st.sha){if(GH.sporco[IO.id])scegliVersione(ex,true);else usaRemoto(ex);return}
   if(GH.sporco[IO.id])await ghBackup(false)}
  catch(e){GH.err=e.message;salvaGH()}finally{statoGH()}}
-async function ghSquadraGiu(){if(!ghOk())return false;const ex=await ghLeggi('dati/squadra.json');
+async function ghVersioni(file){if(SRV)return (await srv({azione:'versioni',file})).versioni||[];const r=await ghApi('/commits?path='+encodeURIComponent(file)+'&sha='+encodeURIComponent(GH.branch)+'&per_page=30');if(!r.ok)throw ghErr(r);return r.j.map(c=>({sha:c.sha,data:c.commit.committer.date}))}
+async function ghSquadraGiu(){if(!ghOk()||(SRV&&!IO))return false;const ex=await ghLeggi('dati/squadra.json');
  if(ex.nf){if(IO&&IO.capo)await ghSquadraSu();return false}
  const r=ex.data||{};GH.sq={sha:ex.sha,at:r.at||0};salvaGH();
  if(Array.isArray(r.g)&&r.g.length&&(r.at||0)>(SQ.at||0)){SQ.g=r.g;SQ.at=r.at;salvaSQ();
@@ -620,6 +632,8 @@ async function ghSquadraSu(){if(!ghOk()||!IO||!IO.capo)return;const pk=()=>({app
  GH.sq={sha:r.sha,at:SQ.at};salvaGH()}
 function toccaSQ(){SQ.at=Date.now();salvaSQ();if(IO&&IO.capo&&ghOk())ghSquadraSu().catch(e=>{GH.err=e.message;salvaGH();statoGH()})}
 function sezGH(){const capoN=esc((SQ.g.find(x=>x.capo)||{nome:'Yassine'}).nome);
+ if(SRV){const st=IO&&GH.sync[IO.id];return `<div class="ghb"><b>Backup automatico ✓</b><p class="mut" style="margin:4px 0 0">I tuoi dati si salvano da soli sul server della squadra, entro pochi secondi da ogni modifica e quando chiudi l’app. Non serve nessun token.${IO&&IO.capo?' Tu vedi i dati di tutti; i giocatori vedono solo gli allenamenti degli altri, senza peso e misure.':' Gli altri vedono i tuoi allenamenti, ma peso e misure li vede solo '+capoN+'.'}<br>Ultimo salvataggio: ${st?esc(quandoBreve(st.at)):'non ancora'}${GH.err?'<br><span style="color:#ff8080">Ultimo errore: '+esc(GH.err)+'</span>':''}</p>
+  <div class="acts" style="margin-top:10px"><button class="btn pri" id="gS">Salva ora</button><button class="btn" id="gL">Recupera i miei dati</button><button class="btn" id="gV">Versioni precedenti</button></div><div id="gVer"></div></div>`}
  if(!ghOk())return IO&&IO.capo?`<div class="ghb"><b>Backup automatico su GitHub</b><p class="mut" style="margin:4px 0 10px">Collega un repository <b>privato</b>: ogni modifica si salva da sola su GitHub, con tutte le versioni precedenti. Il token resta solo su questo telefono.</p>
   <div class="frm"><label>Nome utente GitHub<input class="fld" id="gO" value="${esc(GH.owner||'yassosakhoune-maker')}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>Repository privato<input class="fld" id="gR" value="${esc(GH.repo)}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label style="grid-column:1/-1">Token (inizia con github_pat_)<input class="fld" id="gT" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
   <p class="mut" style="font-size:13.5px">Per creare il token: <a href="https://github.com/settings/personal-access-tokens/new?name=Allena.ok+backup&description=Backup+dati+Allena.ok&contents=write" target="_blank" rel="noopener">apri la pagina di GitHub già compilata</a>, in “Repository access” scegli solo il repository dei dati e genera.</p>
@@ -639,9 +653,9 @@ function legaGH(){
  const l=$('#gL');if(l)l.onclick=async()=>{l.textContent='…';try{const ex=await ghLeggi(fileDi(IO.id));if(ex.nf){toast('Su GitHub non c’è ancora niente per '+IO.nome);l.textContent='Recupera da GitHub';return}scegliVersione(ex,true)}catch(e){toast('Non riuscito: '+e.message);l.textContent='Recupera da GitHub'}};
  const x=$('#gX');if(x)x.onclick=()=>{if(x.dataset.c!=='1'){x.dataset.c='1';x.textContent='Tocca ancora per scollegare';return}Object.assign(GH,{token:'',sync:{},sq:null,err:''});salvaGH();chiudi();toast('GitHub scollegato da questo telefono')};
  const v=$('#gV');if(v)v.onclick=async()=>{const box=$('#gVer');box.innerHTML='<p class="mut">Carico le versioni…</p>';
-  try{const r=await ghApi('/commits?path='+encodeURIComponent(fileDi(IO.id))+'&sha='+encodeURIComponent(GH.branch)+'&per_page=30');if(!r.ok)throw ghErr(r);
-   if(!r.j.length){box.innerHTML='<p class="mut">Nessuna versione ancora.</p>';return}
-   box.innerHTML='<div class="pk" style="max-height:42vh">'+r.j.map((c,i)=>`<label style="justify-content:space-between"><span>${esc(new Date(c.commit.committer.date).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${i===0?' · <b>attuale</b>':''}</span>${i?`<button class="btn" data-ver="${esc(c.sha)}">Ripristina</button>`:''}</label>`).join('')+'</div>';
+  try{const vs=await ghVersioni(fileDi(IO.id));
+   if(!vs.length){box.innerHTML='<p class="mut">Nessuna versione ancora.</p>';return}
+   box.innerHTML='<div class="pk" style="max-height:42vh">'+vs.map((c,i)=>`<label style="justify-content:space-between"><span>${esc(new Date(c.data).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${i===0?' · <b>attuale</b>':''}</span>${i?`<button class="btn" data-ver="${esc(c.sha)}">Ripristina</button>`:''}</label>`).join('')+'</div>';
    box.querySelectorAll('[data-ver]').forEach(b=>b.onclick=async e=>{e.preventDefault();if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tocca ancora';return}b.textContent='…';
     try{const vecchia=await ghLeggi(fileDi(IO.id),b.dataset.ver),ora=await ghLeggi(fileDi(IO.id));if(vecchia.nf)throw new Error('versione non trovata');usaRemoto({sha:ora.nf?null:ora.sha,data:vecchia.data},true)}catch(err){toast('Non riuscito: '+err.message);b.textContent='Ripristina'}})}
   catch(e){box.innerHTML='<p class="err">'+esc(e.message)+'</p>'}};
@@ -844,7 +858,7 @@ function progressiCorpo(altro){
  const y=V.y,m=V.m,ym=iso(y,m,1).slice(0,7);
  const gm=Object.keys(D.giorni).filter(s=>s.startsWith(ym)&&giornoAllenato(s));
  const vm=tutteVoci().filter(x=>x.s.startsWith(ym));
- let o=nasc?`<p class="mut">Ha scelto di non mostrare il peso agli altri.${num(p.altezza)?' Altezza '+fmt(p.altezza,0)+' cm.':''}</p>`:`<div class="big">
+ let o=nasc?`<p class="mut">${p.soloCapo?'Peso e misure li vede solo il capo.':'Ha scelto di non mostrare il peso agli altri.'+(num(p.altezza)?' Altezza '+fmt(p.altezza,0)+' cm.':'')}</p>`:`<div class="big">
  <div><small>Peso attuale</small><b>${ult?fmt(ult.kg)+' kg':'—'}</b><em>${var30!==null?(var30>0?'+':'')+fmt(var30)+' kg in 30 giorni':ult?'registrato il '+breve(ult.d):'registra il tuo peso'}</em></div>
  <div><small>BMI</small><b>${bmi?fmt(bmi):'—'}</b><em>${bmi?cat:'servono peso e altezza'}</em></div>
  <div><small>Obiettivo peso</small><b>${num(p.pob)?fmt(p.pob)+' kg':'—'}</b><em>${num(p.pob)&&ult?(ult.kg>num(p.pob)?'mancano '+fmt(ult.kg-num(p.pob))+' kg':ult.kg<num(p.pob)?'mancano +'+fmt(num(p.pob)-ult.kg)+' kg':'raggiunto'):''}</em></div>
@@ -1136,7 +1150,8 @@ function statDi(d){const ws=lunedi(OGGI),da7=add(OGGI,-7);let all=0,ser=0,rip=0,
  const fermo=ult?diff(ult,OGGI):null;let male='';
  if(fermo===null)male='Non si è ancora allenato';else if(fermo>=5)male='Fermo da '+fermo+' giorni';else if(salt>fatte7&&salt>=4)male='Salta più serie di quelle che fa ('+salt+' saltate in 7 giorni)';else if(pen>=3)male=pen+' penalità negli ultimi 7 giorni';
  return{all,ser,rip,ult,salt,male}}
-function entra(g){try{sessionStorage.setItem(SESS,g.id);sessionStorage.removeItem(VIA)}catch(e){toast('Questo browser non permette l’accesso: apri il sito in Safari');return}location.reload()}
+let codPend='';
+function entra(g,cod){try{sessionStorage.setItem(SESS,g.id);sessionStorage.setItem(COD,String(cod==null?'':cod));sessionStorage.removeItem(VIA)}catch(e){toast('Questo browser non permette l’accesso: apri il sito in Safari');return}location.reload()}
 function nuovoGiocatore(nome,n){nome=String(nome||'').trim().replace(/\s+/g,' ');const num2=Math.round(num(n));
  if(nome.length<2)return 'Scrivi il nome (almeno 2 lettere)';if(String(n).trim()===''||num2<0||num2>99)return 'Il numero di maglia va da 0 a 99';
  if(SQ.g.some(x=>x.num===num2))return 'Il numero '+num2+' è già di '+SQ.g.find(x=>x.num===num2).nome;
@@ -1150,17 +1165,23 @@ function schermataLogin(modo){
   $('#lgF').onsubmit=e=>{e.preventDefault();const r=nuovoGiocatore($('#lgN').value,$('#lgM').value);if(typeof r==='string'){$('#lgE').textContent=r;return}entra(r)};
   return}
  if(modo&&modo.vecchi){const g=modo.vecchi;box.innerHTML=`<h2>Ciao ${esc(g.nome)}!</h2><p>Su questo telefono ci sono allenamenti salvati prima che ci fosse la squadra. Sono tuoi?</p><div class="lgf"><button class="btn pri" id="vSi">Sì, sono miei</button><button class="btn" id="vNo">No, parto da zero</button></div>`;
-  $('#vSi').onclick=()=>{try{localStorage.setItem('allenaok-p-'+g.id,localStorage.getItem(LS_VECCHIO));SQ.vecchio='usato';salvaSQ()}catch(e){}entra(g)};
-  $('#vNo').onclick=()=>entra(g);return}
+  $('#vSi').onclick=()=>{try{localStorage.setItem('allenaok-p-'+g.id,localStorage.getItem(LS_VECCHIO));SQ.vecchio='usato';salvaSQ()}catch(e){}entra(g,codPend)};
+  $('#vNo').onclick=()=>entra(g,codPend);return}
  box.innerHTML=`<h2>Entra</h2><p class="mut" style="margin:0">Scrivi il tuo nome e il numero della tua maglia.</p>${maglia('')}
  <form class="lgf" id="lgF"><label>Nome<input class="fld" id="lgN" autocomplete="off" autocapitalize="words" required></label><label>Numero di maglia<input class="fld" id="lgM" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" required></label><p class="err" id="lgE"></p><button class="btn pri" type="submit">Entra</button></form>
  <p class="mut" style="margin:14px 0 0">${SQ.g.length} giocatori in squadra. Non sei ancora dentro? Chiedi a ${esc((SQ.g.find(x=>x.capo)||{nome:'Yassine'}).nome)} di aggiungerti.</p>`;
  $('#lgM').oninput=()=>{box.querySelector('.maglia').outerHTML=maglia($('#lgM').value)};
- $('#lgF').onsubmit=e=>{e.preventDefault();const n=normN($('#lgN').value),m=Math.round(num($('#lgM').value)),mv=$('#lgM').value.trim();
+ $('#lgF').onsubmit=async e=>{e.preventDefault();const n=normN($('#lgN').value),m=Math.round(num($('#lgM').value)),mv=$('#lgM').value.trim();codPend=mv;
+  const bt=$('#lgF button[type=submit]');bt.disabled=true;$('#lgE').textContent='';await CFG;
+  if(SRV){try{const j=await srv({azione:'entra',nome:$('#lgN').value.trim(),codice:mv});
+    if(j.squadra&&Array.isArray(j.squadra.g)&&j.squadra.g.length){SQ.g=j.squadra.g;SQ.at=j.squadra.at||SQ.at;salvaSQ()}
+    const gs=SQ.g.find(x=>x.id===j.id);if(gs){entra(gs,mv);return}}
+   catch(err){if(!err.rete){$('#lgE').textContent=err.status===401?'Nome o numero sbagliato. Se non sei in squadra chiedi a '+(SQ.g.find(x=>x.capo)||{nome:'Yassine'}).nome+'.':'Server: '+err.message;bt.disabled=false;return}}}
+  bt.disabled=false;
   const perNome=SQ.g.filter(x=>normN(x.nome)===n);const g=perNome.find(x=>x.capo?mv===x.codice:(/^\d+$/.test(mv)&&x.num===m));
   if(!g){$('#lgE').textContent=perNome.length?'Numero di maglia sbagliato per '+perNome[0].nome:'Giocatore non trovato: chiedi a '+(SQ.g.find(x=>x.capo)||{nome:'Yassine'}).nome+' di aggiungerti.';return}
   let vecchi=null;try{vecchi=SQ.vecchio!=='usato'&&localStorage.getItem(LS_VECCHIO)&&!localStorage.getItem('allenaok-p-'+g.id)}catch(e){}
-  if(vecchi){schermataLogin({vecchi:g});return}entra(g)};
+  if(vecchi){schermataLogin({vecchi:g});return}entra(g,mv)};
 }
 function apriSquadra(){
  const capo=!!(IO&&IO.capo);
@@ -1177,7 +1198,7 @@ function apriSquadra(){
   $('#sh').querySelectorAll('[data-mod]').forEach(b=>b.onclick=()=>{const g=SQ.g.find(x=>x.id===b.dataset.mod);let conf=false;const me=IO&&g.id===IO.id;
    $('#sqF').innerHTML=`<div class="gr">Modifica ${esc(g.nome)}</div><div class="frm"><label>Nome<input class="fld" id="sN" value="${esc(g.nome)}"></label>${g.capo?`<label>Codice per entrare<input class="fld" id="sM" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" value="${esc(g.codice)}"></label>`:`<label>Numero di maglia<input class="fld" id="sM" type="number" inputmode="numeric" min="0" max="99" value="${g.num}"></label>`}</div><p class="err" id="sE"></p><div class="row"><button class="btn pri" id="sOk">Salva</button>${me||g.capo?'':'<button class="btn del" id="sDel">Togli dalla squadra</button>'}</div>`;
    $('#sOk').onclick=()=>{const nome=$('#sN').value.trim(),m=Math.round(num($('#sM').value));if(nome.length<2){$('#sE').textContent='Scrivi il nome';return}
-    if(g.capo){const c=$('#sM').value.trim();if(!/^\d{4,8}$/.test(c)){$('#sE').textContent='Il codice deve avere da 4 a 8 cifre';return}g.nome=nome;g.codice=c;toccaSQ();if(me)render();toast('Salvato');dis();return}if($('#sM').value.trim()===''||m<0||m>99){$('#sE').textContent='Il numero va da 0 a 99';return}
+    if(g.capo){const c=$('#sM').value.trim();if(!/^\d{4,8}$/.test(c)){$('#sE').textContent='Il codice deve avere da 4 a 8 cifre';return}g.nome=nome;g.codice=c;SQ.at=Date.now();salvaSQ();if(IO&&IO.capo&&ghOk())ghSquadraSu().then(()=>{if(me)try{sessionStorage.setItem(COD,c)}catch(e){}}).catch(e=>{GH.err=e.message;salvaGH();statoGH()});else if(me)try{sessionStorage.setItem(COD,c)}catch(e){}if(me)render();toast('Salvato');dis();return}if($('#sM').value.trim()===''||m<0||m>99){$('#sE').textContent='Il numero va da 0 a 99';return}
     const alt=SQ.g.find(x=>x.num===m&&x.id!==g.id);if(alt){$('#sE').textContent='Il numero '+m+' è già di '+alt.nome;return}g.nome=nome;g.num=m;toccaSQ();if(me){render()}toast('Salvato');dis()};
    $('#sDel')&&($('#sDel').onclick=()=>{if(!conf){conf=true;$('#sDel').textContent='Tocca ancora per togliere '+g.nome+' (si cancellano anche i suoi allenamenti su questo telefono)';return}
     SQ.g=SQ.g.filter(x=>x.id!==g.id);toccaSQ();try{localStorage.removeItem('allenaok-p-'+g.id)}catch(e){}toast(g.nome+' è fuori dalla squadra');dis()});
@@ -1186,11 +1207,11 @@ function apriSquadra(){
 }
 $('#bSquadra').onclick=apriSquadra;
 $('#bEsci').onclick=async()=>{if(IO&&GH.sporco[IO.id]&&ghOk()&&GH.sync[IO.id]){toast('Salvo su GitHub prima di uscire…');clearTimeout(ghTimer);await ghBackup(false)}chiudiSessione();location.reload()};
-if(!IO){$('.wrap').hidden=true;$('#login').hidden=false;document.body.classList.toggle('chiaro',false);schermataLogin();if(ghOk())ghSquadraGiu().then(c=>{if(c&&!$('#lgN').value)schermataLogin()}).catch(()=>{})}
+if(!IO){$('.wrap').hidden=true;$('#login').hidden=false;document.body.classList.toggle('chiaro',false);schermataLogin();CFG.then(()=>{if(ghOk()&&!SRV)ghSquadraGiu().then(c=>{if(c&&!$('#lgN').value)schermataLogin()}).catch(()=>{})})}
 else{
 {const pn=penalita();if(pn.length)setTimeout(()=>toast('Ieri hai saltato '+pn.join(', ')+': oggi +1 ripetizione'),400)}
 $('#q').value='';$('#ord').value=D.ui.ord;$('#soloUsati').checked=D.ui.solo;chips();render();
-ghAvvio();
+CFG.then(()=>{if(SRV&&!sessCod()){chiudiSessione();location.reload();return}statoGH();ghAvvio()});
 }
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
