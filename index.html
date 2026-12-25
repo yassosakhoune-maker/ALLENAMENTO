@@ -56,11 +56,12 @@ button{cursor:pointer}
 </style>
 <header class="top">
   <div class="logo">ALLENA<span>.</span>OK</div>
-  <div class="sub"><h1>Diario allenamento</h1><span class="rev">Rev. 2.0.0</span></div>
+  <div class="sub"><h1>Diario allenamento</h1><span class="rev">Rev. 2.1.0</span></div>
   <p class="stato" id="stato">Dati salvati su questo telefono</p>
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-t="grid" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Allenamenti</button>
     <button role="tab" data-t="giorno"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Giorno</button>
+    <button role="tab" data-t="sch"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/></svg>Schede</button>
     <button role="tab" data-t="prog"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg>Progressi</button>
     <button role="tab" data-t="es"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>Esercizi</button>
     <button role="tab" data-t="coach"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>Coach<span class="bd" id="bd" hidden></span></button>
@@ -221,6 +222,36 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 </section>
 
 <style>
+.scd{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2);border:2px solid transparent;border-radius:18px;padding:12px 14px;margin:10px 0;color:var(--ink);font:inherit;cursor:pointer}
+.scd.att{border-color:var(--gold)}
+.scd>div{flex:1;min-width:0}
+.scd b{display:block;font-size:17px}
+.scd small{display:block;color:var(--mut);font-size:14px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scd .fr{font-size:28px;color:var(--mut);flex:none}
+.bdg{display:inline-block;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;background:var(--cellwe);color:var(--mut);margin:6px 6px 0 0}
+.bdg.on{background:var(--gold);color:#1b1404}
+.scr{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.scr .n{flex:1;min-width:0}
+.scr .n b{display:block}
+.scr .n small{color:var(--mut)}
+.ed{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;color:var(--mut);font-size:14px}
+.ed input.fld{width:50px;max-width:50px;min-width:0;padding:8px 2px;text-align:center}
+.ed .sp{flex:1}
+.scr .ic{width:38px;height:38px;font-size:16px}
+.scr .tl{display:flex;align-items:flex-start;gap:6px}.scr .tl b{flex:1;min-width:0}
+.gsel{display:flex;gap:5px}
+.gsel .tc{flex:1;min-width:0;padding:7px 0;text-align:center}
+.oggiSc{background:var(--card2);border-radius:16px;padding:10px 14px;margin:12px 0 0;color:var(--mut);font-size:15px}
+.oggiSc b{color:var(--gold)}
+</style>
+<section class="card" id="p-sch" hidden>
+  <h3>Schede</h3>
+  <p class="mut" style="margin-top:-6px">Tocca una scheda per vedere tutti i suoi esercizi. Se le scegli dei giorni, in quei giorni trovi già tutti gli esercizi da fare.</p>
+  <div class="row"><button class="btn pri" id="scNuova">+ Crea scheda</button><button class="btn" id="scAgg" hidden>Aggiorna schede del capo</button></div>
+  <div id="schLista"></div>
+</section>
+
+<style>
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
 .big div{background:var(--card2);border-radius:18px;padding:14px}
 .big small{display:block;color:var(--mut);font-size:14px}
@@ -280,8 +311,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
   <p class="mut" style="margin-top:-6px">Tocca un esercizio per modificarlo o toglierlo. Quelli barrati non li fai. Con “+ Aggiungi” ne crei uno tuo.</p>
   <div class="row"><button class="btn pri" id="bScegli2">Scegli quali esercizi fai</button></div>
   <div id="albero"></div>
-  <div class="gr">Schede</div>
-  <div id="schede"></div>
+  <p class="mut" style="margin-top:16px">Le schede sono nella scheda <b>Schede</b>, in alto.</p>
 </section>
 
 <style>
@@ -342,7 +372,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .cb2 small{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <div id="login" hidden><div class="lg">
- <div class="top"><div class="logo">ALLENA<span>.</span>OK</div><div class="sub"><h1>Squadra</h1><span class="rev">Rev. 2.0.0</span></div></div>
+ <div class="top"><div class="logo">ALLENA<span>.</span>OK</div><div class="sub"><h1>Squadra</h1><span class="rev">Rev. 2.1.0</span></div></div>
  <section class="card" id="lgBox"></section>
 </div></div>
 <div id="ov" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
@@ -649,7 +679,7 @@ function legaGH(){
    if(!r.j.private){Object.assign(GH,old);$('#gE').textContent='Questo repository è PUBBLICO: i dati di tutta la squadra sarebbero visibili su internet. Creane uno privato (vedi la guida) e riprova.';c.disabled=false;return}
    GH.branch=r.j.default_branch||'main';GH.err='';GH.sync={};GH.sq=null;salvaGH();chiudi();toast('GitHub collegato ✓');await ghAvvio()}
   catch(e){Object.assign(GH,old);$('#gE').textContent='Non riesco a collegarmi: '+e.message;c.disabled=false}};
- const s=$('#gS');if(s)s.onclick=async()=>{s.disabled=true;s.textContent='Salvo…';if(!GH.sync[IO.id])await ghAvvio();else await ghBackup(true);s.disabled=false;s.textContent='Salva su GitHub ora'};
+ const s=$('#gS');if(s)s.onclick=async()=>{s.disabled=true;s.textContent='Salvo…';if(!GH.sync[IO.id])await ghAvvio();else await ghBackup(true);s.disabled=false;s.textContent=SRV?'Salva ora':'Salva su GitHub ora'};
  const l=$('#gL');if(l)l.onclick=async()=>{l.textContent='…';try{const ex=await ghLeggi(fileDi(IO.id));if(ex.nf){toast('Su GitHub non c’è ancora niente per '+IO.nome);l.textContent='Recupera da GitHub';return}scegliVersione(ex,true)}catch(e){toast('Non riuscito: '+e.message);l.textContent='Recupera da GitHub'}};
  const x=$('#gX');if(x)x.onclick=()=>{if(x.dataset.c!=='1'){x.dataset.c='1';x.textContent='Tocca ancora per scollegare';return}Object.assign(GH,{token:'',sync:{},sq:null,err:''});salvaGH();chiudi();toast('GitHub scollegato da questo telefono')};
  const v=$('#gV');if(v)v.onclick=async()=>{const box=$('#gVer');box.innerHTML='<p class="mut">Carico le versioni…</p>';
@@ -668,7 +698,7 @@ let D;
 function nuovo(){return{v:3,prof:{nome:'',sesso:'m',anno:'',altezza:'',obiettivo:'massa',livello:'principiante',pob:'',freq:3,penal:true},pesi:[],es:Object.fromEntries(BASE.map(([id,n,g,t],i)=>[id,{n,g,t,o:i}])),schede:[],giorni:{},ui:{chiaro:false,cats:GRUPPI.map(g=>g.id),ord:'ordine',solo:false}}}
 try{D=IO?JSON.parse(localStorage.getItem(LS)||'null'):null}catch(e){D=null}
 if(!D||!D.es){D=nuovo();if(IO)D.prof.nome=IO.nome}
-D.ui=Object.assign(nuovo().ui,D.ui||{});D.prof=Object.assign(nuovo().prof,D.prof||{});D.schede=D.schede||[];D.pesi=D.pesi||[];D.giorni=D.giorni||{};
+D.ui=Object.assign(nuovo().ui,D.ui||{});D.prof=Object.assign(nuovo().prof,D.prof||{});D.schede=D.schede||[];D.pesi=D.pesi||[];D.giorni=D.giorni||{};D.ui.schOff=D.ui.schOff||[];
 if((D.v||1)<2){/* passa alla libreria solo corpo libero, tenendo gli esercizi già usati o creati da te */
  const usati=new Set();for(const s in D.giorni)for(const v of D.giorni[s].voci||[])usati.add(v.es);
  const norm=t=>String(t).toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-zà-ù]/g,'');
@@ -685,7 +715,7 @@ const now=new Date();
 const V={tab:'grid',y:now.getFullYear(),m:now.getMonth(),q:'',day:OGGI,scroll:''};
 const ob=()=>OB[D.prof.obiettivo]||OB.massa;
 const giorno=s=>D.giorni[s]||{tipi:[],voci:[]};
-function setGiorno(s,g){if(!g.voci.length&&!g.tipi.length&&!g.note&&!g.durata&&!g.fatica)delete D.giorni[s];else D.giorni[s]=g;salva()}
+function setGiorno(s,g){if(!g.voci.length&&!g.tipi.length&&!g.note&&!g.durata&&!g.fatica&&!(g.auto&&g.auto.length))delete D.giorni[s];else D.giorni[s]=g;salva()}
 function tutteVoci(){const a=[];for(const s in D.giorni)for(const v of D.giorni[s].voci||[])if(D.es[v.es])a.push({s,v});return a}
 const fatte=v=>v.serie.filter(x=>x.ok);
 const statoVoce=v=>{const f=fatte(v).length;return !f?'p':f>=v.serie.length?'f':'x'};
@@ -739,10 +769,12 @@ function render(){
  $('#mese').textContent=MESI[V.m]+' '+V.y;
  $('#meseNav').hidden=V.tab!=='prog';
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===V.tab));
- ['grid','giorno','prog','es','coach'].forEach(t=>$('#p-'+t).hidden=t!==V.tab);
+ ['grid','giorno','sch','prog','es','coach'].forEach(t=>$('#p-'+t).hidden=t!==V.tab);
+ if((V.tab==='grid'||V.tab==='giorno')&&V.day>=OGGI)autoSchede(V.day);
  const cc=coach();const n=cc.filter(a=>a.l!=='info').length;$('#bd').hidden=!n;$('#bd').textContent=n;
  if(V.tab==='grid')griglia();
  if(V.tab==='giorno')vistaGiorno();
+ if(V.tab==='sch')vistaSchede();
  if(V.tab==='prog')progressi();
  if(V.tab==='es')albero();
  if(V.tab==='coach')$('#coach').innerHTML=cc.map(a=>`<div class="av"><i style="background:${a.l==='alto'?'var(--red)':a.l==='medio'?'var(--gold)':'var(--blue)'}"></i><div><b>${a.t}</b><p>${a.d}</p>${a.btn||''}</div></div>`).join('');
@@ -801,6 +833,7 @@ function vistaGiorno(){
  $('#dTit').textContent=(s===OGGI?'Oggi · ':s===add(OGGI,1)?'Domani · ':s===add(OGGI,-1)?'Ieri · ':'')+lunga(s);
  let h=`<div class="ttl" style="margin-top:6px">Cosa fai oggi? ${g.tipi.length?'':'<span class="dd">Da decidere</span>'} <small class="mut" style="font-weight:500">puoi sceglierne più di uno</small></div>
  <div class="tchips">${TIPI.map(t=>`<button class="tc" data-tipo="${t.id}" aria-pressed="${g.tipi.includes(t.id)}">${t.n}</button>`).join('')}</div>`;
+ if(g.auto&&g.auto.length){const nn=g.auto.map(id=>trovaScheda(id)).filter(Boolean);if(nn.length)h+=`<div class="oggiSc">In programma dalla scheda ${nn.map(x=>`<b>${esc(x.n)}</b>`).join(' e ')}</div>`}
  if(!g.voci.length&&!g.tipi.includes('riposo')){const sg=suggerisci(s);h+=`<div class="sug">Consiglio del coach: <b>${esc(sg.t)}</b><br><span class="mut">${esc(sg.d)}</span><div class="row" style="margin:10px 0 0"><button class="btn pri" data-sch="${sg.sch}">Usa questa scheda</button></div></div>`}
  h+=`<div class="ttl">Schede rapide</div><div class="tchips">${schede().map(x=>`<button class="tc" data-sch="${esc(x.id)}">+ ${esc(x.n)}</button>`).join('')}</div>
  <div class="row"><button class="btn pri" id="gAdd">+ Aggiungi esercizi</button><button class="btn" id="gNew">+ Nuovo esercizio</button>${g.voci.length?'<button class="btn" id="gSalvaSch">Salva come scheda</button>':''}</div>`;
@@ -818,10 +851,133 @@ function cardVoce(v,s,i,n){
  <div class="vf"><button class="btn" data-a="piu">+ Serie</button>${v.serie.length>1?'<button class="btn" data-a="meno">− Serie</button>':''}<button class="btn" data-a="tutte">Tutte fatte</button>
  <span class="hint">${nx?'Coach: '+nx.txt:'Prima volta: scegli un numero che chiudi con 1–2 ripetizioni di margine.'}${r&&e.t==='p'?` · Record ${fmt(r.val)} kg × ${r.r} (massimale stimato ${fmt(r.orm,0)} kg)`:''}</span></div></div>`;
 }
-function schede(){return [...D.schede,...SCHEDE0]}
-function applicaScheda(id,s){const sc=schede().find(x=>x.id===id);if(!sc)return;const g=clona(giorno(s));
- if(sc.tipo&&!g.tipi.includes(sc.tipo))g.tipi.push(sc.tipo);g.tipi=g.tipi.filter(t=>t!=='riposo'||sc.tipo==='riposo');
- for(const eid of sc.es)if(D.es[eid]&&!D.es[eid].off&&!g.voci.some(v=>v.es===eid))g.voci.push(nuovaVoce(eid,s));setGiorno(s,g);toast(sc.n+' aggiunta');render()}
+/* ---------- SCHEDE: le tue, quelle del capo per la squadra e quelle pronte ---------- */
+const LSC='allenaok-schedecapo';
+let SCC;try{SCC=JSON.parse(localStorage.getItem(LSC)||'null')}catch(e){SCC=null}
+if(!SCC||!Array.isArray(SCC.l))SCC={l:[],at:0};
+const GSL=['L','M','M','G','V','S','D'],GIDX=[1,2,3,4,5,6,0],GN=['lun','mar','mer','gio','ven','sab','dom'];
+const nomeCapo=()=>(SQ.g.find(x=>x.capo)||{nome:'Yassine'}).nome;
+function schedeCapo(){if(!IO||IO.capo)return [];return SCC.l.filter(x=>x&&Array.isArray(x.es)&&(x.per==='tutti'||(Array.isArray(x.per)&&x.per.includes(IO.id)))).map(x=>({...x,capo:true,mia:false}))}
+function attiveLista(){return [...D.schede,...schedeCapo()]}
+function schede(){return [...attiveLista(),...SCHEDE0]}
+function trovaScheda(id){return schede().find(x=>x.id===id)}
+function attiva(sc,s){const gi=sc.giorni||[];if(!gi.length||!gi.includes(parse(s).getDay()))return false;
+ if(sc.capo&&D.ui.schOff.includes(sc.id))return false;if(IO&&IO.capo&&sc.squadra&&sc.ioNo)return false;return true}
+function descGiorni(sc){const gi=sc.giorni||[];if(!gi.length)return '';if(gi.length===7)return 'Ogni giorno';return GIDX.map((d,i)=>gi.includes(d)?GN[i]:'').filter(Boolean).join(' · ')}
+function assicuraEs(sc){let c=false;for(const eid of sc.es)if(!D.es[eid]&&sc.def&&sc.def[eid]){const d=sc.def[eid];D.es[eid]={n:String(d.n||'Esercizio'),g:G[d.g]?d.g:'core',t:CAMPI[d.t]?d.t:'c',o:999};c=true}if(c)salva()}
+function detDi(sc,eid){const e=D.es[eid],d=(sc.det&&sc.det[eid])||{};
+ return{s:num(d.s)||(e.t==='k'?1:e.t==='t'?3:ob().serie),r:num(d.r)||(e.t==='t'?30:e.t==='k'?(e.g==='mob'?10:30):ob().rip)}}
+function testoDet(sc,eid){const e=D.es[eid],d=detDi(sc,eid);if(e.t==='k')return fmt(d.r,0)+' minuti';return fmt(d.s,0)+' × '+fmt(d.r,0)+(e.t==='t'?' secondi':' ripetizioni')}
+function voceDa(sc,eid,s){const e=D.es[eid],v=nuovaVoce(eid,s);
+ if(sc.det&&sc.det[eid]){const d=detDi(sc,eid),f=CAMPI[e.t][0];v.serie=Array.from({length:Math.max(1,Math.min(10,Math.round(d.s)))},(_,j)=>{const x={...(v.serie[j]||v.serie[0]||{})};delete x.ok;x[f]=d.r;return x});if(f==='r')v.t=d.r}
+ v.sch=sc.id;return v}
+function tipoDi(es){const gs=es.map(e=>D.es[e]&&D.es[e].g).filter(Boolean);if(!gs.length)return '';const M={petto:'push',spalle:'push',tricipiti:'push',schiena:'pull',bicipiti:'pull',gambe:'gambe',glutei:'gambe',core:'core',cardio:'cardio',mob:'mob'};
+ const t=new Set(gs.map(g=>M[g]));return t.size===1?[...t][0]:'full'}
+/* mette da soli gli esercizi delle schede attive in quel giorno (oggi, i giorni futuri che apri e ieri se non avevi aperto l'app) */
+function autoSchede(s){if(!IO||s<add(OGGI,-1))return false;const g=clona(giorno(s));if(g.tipi.includes('riposo'))return false;g.auto=g.auto||[];let ch=false;
+ for(const sc of attiveLista()){if(g.auto.includes(sc.id)||!attiva(sc,s))continue;if(s<OGGI&&!(sc.da&&sc.da<=s))continue;
+  assicuraEs(sc);g.auto.push(sc.id);ch=true;const tp=sc.tipo||tipoDi(sc.es);if(tp&&!g.tipi.includes(tp))g.tipi.push(tp);
+  for(const eid of sc.es)if(D.es[eid]&&!g.voci.some(v=>v.es===eid))g.voci.push(voceDa(sc,eid,s))}
+ if(ch)setGiorno(s,g);return ch}
+/* dopo una modifica: aggiorna oggi e i giorni futuri già creati, senza toccare le serie già fatte */
+function risincronizza(){const lista=attiveLista();let ch=false;
+ for(const s of Object.keys(D.giorni)){if(s<OGGI)continue;const g0=D.giorni[s];if(!g0.auto||!g0.auto.length)continue;const g=clona(g0);let c=false;
+  for(const id of [...g.auto]){const sc=lista.find(x=>x.id===id);const libere=g.voci.filter(v=>v.sch===id&&!fatte(v).length&&!v.pen);
+   if(!sc||!attiva(sc,s)){const prima=g.voci.length;g.voci=g.voci.filter(v=>!libere.includes(v));g.auto=g.auto.filter(x=>x!==id);c=true;continue}
+   assicuraEs(sc);
+   for(const v of libere)if(!sc.es.includes(v.es)){g.voci=g.voci.filter(x=>x!==v);c=true}
+   for(const eid of sc.es){if(!D.es[eid])continue;const ex=g.voci.find(v=>v.es===eid);
+    if(!ex){g.voci.push(voceDa(sc,eid,s));c=true}
+    else if(ex.sch===id&&!fatte(ex).length&&!ex.pen&&sc.det&&sc.det[eid]){const nv=voceDa(sc,eid,s);if(JSON.stringify(nv.serie)!==JSON.stringify(ex.serie)||nv.t!==ex.t){ex.serie=nv.serie;ex.t=nv.t;c=true}}}
+   const ord=v=>{const i=v.sch===id?sc.es.indexOf(v.es):-1;return i};if(g.voci.some(v=>v.sch===id)){const pos=g.voci.map((v,i)=>v.sch===id?i:-1).filter(i=>i>=0);const mie=g.voci.filter(v=>v.sch===id).sort((a,b)=>ord(a)-ord(b));pos.forEach((p,k)=>g.voci[p]=mie[k])}}
+  if(c){if(!g.voci.length&&!g.tipi.length&&!g.note&&!g.durata&&!g.fatica&&!g.auto.length)delete D.giorni[s];else D.giorni[s]=g;ch=true}}
+ if(ch)salva();autoSchede(OGGI);return ch}
+function applicaScheda(id,s){const sc=trovaScheda(id);if(!sc)return;assicuraEs(sc);const g=clona(giorno(s));const tp=sc.tipo||tipoDi(sc.es);
+ if(tp&&!g.tipi.includes(tp))g.tipi.push(tp);g.tipi=g.tipi.filter(t=>t!=='riposo'||tp==='riposo');const pronta=SCHEDE0.includes(sc);let n=0;
+ for(const eid of sc.es)if(D.es[eid]&&!(pronta&&D.es[eid].off)&&!g.voci.some(v=>v.es===eid)){g.voci.push(voceDa(sc,eid,s));n++}setGiorno(s,g);toast(n?sc.n+': '+n+' esercizi aggiunti':'Gli esercizi di '+sc.n+' ci sono già');render()}
+async function schedeCapoGiu(manuale){if(!IO||IO.capo||!ghOk())return;const c=SQ.g.find(x=>x.capo);if(!c)return;
+ const ex=await ghLeggi(fileDi(c.id));const l=!ex.nf&&ex.data&&ex.data.dati&&Array.isArray(ex.data.dati.schede)?ex.data.dati.schede.filter(x=>x&&x.squadra&&Array.isArray(x.es)):[];
+ const prima=JSON.stringify(SCC.l);SCC={l:clona(l),at:Date.now()};try{localStorage.setItem(LSC,JSON.stringify(SCC))}catch(e){}
+ if(prima!==JSON.stringify(SCC.l)){risincronizza();if(manuale)toast('Schede del capo aggiornate');render()}else if(manuale){toast('Nessuna scheda nuova');render()}}
+function cardScheda(sc){const es=sc.es.filter(e=>D.es[e]||(sc.def&&sc.def[e])),nm=e=>(D.es[e]||sc.def[e]).n,f=es[0],ef=f&&(D.es[f]||sc.def[f]);
+ const gi=descGiorni(sc),spenta=sc.capo&&D.ui.schOff.includes(sc.id),oggi=attiva(sc,OGGI);
+ return `<button class="scd ${oggi?'att':''}" data-scap="${esc(sc.id)}"><span class="om s">${ef?omino(animDi(f,ef),(G[ef.g]||G.core).c,false):''}</span><div><b>${esc(sc.n)}</b><small>${es.length} esercizi · ${es.map(e=>esc(nm(e).replace(/\s*\(.*?\)/g,''))).join(', ')}</small>${gi?`<span class="bdg ${spenta?'':'on'}">${spenta?'Spenta · ':''}${gi}</span>`:''}${oggi?'<span class="bdg on">Oggi</span>':''}${sc.capo?'<span class="bdg">Dal capo</span>':''}${sc.squadra&&!sc.capo?'<span class="bdg">Per la squadra</span>':''}</div><span class="fr">›</span></button>`}
+function vistaSchede(){const capo=IO&&IO.capo,mie=D.schede.filter(x=>!x.squadra),sq=capo?D.schede.filter(x=>x.squadra):schedeCapo();
+ let h=`<div class="gr">Le mie schede</div>`+(mie.map(cardScheda).join('')||'<p class="vuoto">Non hai ancora schede tue. Tocca “+ Crea scheda”.</p>');
+ h+=`<div class="gr">${capo?'Schede per la squadra':'Schede di '+esc(nomeCapo())}</div>`;
+ if(capo)h+=sq.map(cardScheda).join('')||'<p class="vuoto">Nessuna. Quando crei una scheda, accendi “Mandala ai ragazzi”: la vedono sul loro telefono.</p>';
+ else h+=sq.map(cardScheda).join('')||`<p class="vuoto">${ghOk()?esc(nomeCapo())+' non ti ha ancora mandato schede. Tocca “Aggiorna schede del capo”.':'Le schede del capo arrivano quando l’app è collegata al server.'}</p>`;
+ h+=`<div class="gr">Schede pronte</div>`+SCHEDE0.map(cardScheda).join('');
+ $('#schLista').innerHTML=h;$('#scAgg').hidden=!(IO&&!IO.capo&&ghOk())}
+function apriScheda(id){const sc=trovaScheda(id);if(!sc)return;assicuraEs(sc);const mia=D.schede.includes(sc),es=sc.es.filter(e=>D.es[e]),gi=descGiorni(sc),spenta=sc.capo&&D.ui.schOff.includes(sc.id);let conf=false;
+ const righe=es.map((eid,i)=>{const e=D.es[eid];return `<div class="scr"><span class="om s">${omino(animDi(eid,e),G[e.g].c,false)}</span><div class="n"><b>${i+1}. ${esc(e.n)}</b><small>${G[e.g].n} · ${testoDet(sc,eid)}</small></div></div>`}).join('');
+ sheet(`<h4>${esc(sc.n)}</h4><p class="mut" style="margin:4px 0 0">${es.length} esercizi · ${gi?'compare da sola: <b>'+gi+'</b>':'non è collegata a nessun giorno'}${sc.capo?' · scheda di '+esc(nomeCapo()):''}</p>
+ <div style="margin-top:6px">${righe||'<p class="vuoto">Nessun esercizio.</p>'}</div>
+ ${sc.capo&&gi?`<label class="sw" style="margin-top:14px"><input type="checkbox" id="scOn" ${spenta?'':'checked'}> Mettimi i suoi esercizi da soli (${gi})</label>`:''}
+ <div class="acts"><button class="btn pri" id="scOggi">Falla oggi</button>${mia?'<button class="btn" id="scMod">Modifica</button><button class="btn" id="scRin">Cambia nome</button>':''}<button class="btn" id="scCop">${mia?'Duplica':'Copia nelle mie e modifica'}</button>${mia?'<button class="btn del" id="scDel">Elimina</button>':''}<button class="btn" id="x">Chiudi</button></div><div id="scF"></div>`,()=>{
+  $('#scOggi').onclick=()=>{applicaScheda(sc.id,OGGI);V.day=OGGI;V.tab='giorno';chiudi();scrollTo({top:0})};
+  $('#x').onclick=chiudi;
+  $('#scOn')&&($('#scOn').onchange=e=>{D.ui.schOff=D.ui.schOff.filter(x=>x!==sc.id);if(!e.target.checked)D.ui.schOff.push(sc.id);salva();risincronizza();toast(e.target.checked?'I suoi esercizi compaiono da soli':'Non compare più da sola')});
+  $('#scCop').onclick=()=>{const c=clona(sc);delete c.capo;delete c.squadra;delete c.per;delete c.ioNo;c.id='m'+uid();c.mia=true;c.giorni=[];delete c.da;c.n=sc.n+(mia?' (copia)':'');
+   c.det=c.det||{};for(const eid of c.es)if(D.es[eid]&&!c.det[eid])c.det[eid]=detDi(sc,eid);apriEditor(c,true)};
+  if(!mia)return;
+  $('#scMod').onclick=()=>apriEditor(sc,false);
+  $('#scRin').onclick=()=>{$('#scF').innerHTML=`<div class="frm" style="margin-top:14px"><label>Nuovo nome<input class="fld" id="rn" value="${esc(sc.n)}" maxlength="40"></label></div><div class="row"><button class="btn pri" id="rok">Salva il nome</button></div>`;$('#rn').focus();$('#rn').select();
+   $('#rok').onclick=()=>{const n=$('#rn').value.trim();if(!n){toast('Scrivi un nome');return}sc.n=n;sc.at=Date.now();salva();toast('Nome cambiato');apriScheda(sc.id)}};
+  $('#scDel').onclick=()=>{if(!conf){conf=true;$('#scDel').textContent='Tocca ancora per eliminare';return}D.schede=D.schede.filter(x=>x!==sc);salva();risincronizza();chiudi();toast('Scheda eliminata')}})}
+function apriEditor(sc0,nuova){
+ const st=clona(sc0);st.es=st.es.filter(e=>D.es[e]);st.det=st.det||{};st.giorni=st.giorni||[];const capo=IO&&IO.capo;if(capo&&st.squadra&&!st.per)st.per='tutti';
+ let modo='ed',sel=new Set(),gf='tutti',q='';
+ const giocatori=SQ.g.filter(x=>!x.capo);
+ const draw=()=>{
+  if(modo==='pick'){sheet(`<h4>Aggiungi esercizi alla scheda</h4><p class="mut" style="margin:4px 0 10px">${esc(st.n||'Nuova scheda')} · puoi sceglierne quanti vuoi</p>
+   <input class="fld" id="pkq" type="search" placeholder="Cerca esercizio" style="max-width:none" value="${esc(q)}">
+   <div class="tchips" id="pkg" style="margin-top:10px"></div><div class="pk" id="pkl"></div>
+   <div class="acts"><button class="btn pri" id="ok">Aggiungi</button><button class="btn" id="ind">Indietro</button></div>`,()=>{
+    const lista=()=>{$('#pkg').innerHTML=[{id:'tutti',n:'Tutti'},...GRUPPI].map(g=>`<button class="tc" data-g="${g.id}" aria-pressed="${gf===g.id}">${g.n}</button>`).join('');
+     const it=Object.entries(D.es).filter(([id,e])=>!e.off&&!st.es.includes(id)&&(gf==='tutti'||e.g===gf)&&(!q||e.n.toLowerCase().includes(q))).sort((a,b)=>GRUPPI.findIndex(g=>g.id===a[1].g)-GRUPPI.findIndex(g=>g.id===b[1].g)||a[1].n.localeCompare(b[1].n,'it'));
+     $('#pkl').innerHTML=it.map(([id,e])=>`<label><input type="checkbox" value="${esc(id)}" ${sel.has(id)?'checked':''}><span class="om s">${omino(animDi(id,e),G[e.g].c,false)}</span><span><b>${esc(e.n)}</b><br><small>${G[e.g].n}</small></span></label>`).join('')||'<p class="vuoto">Nessun esercizio.</p>'};
+    $('#pkq').oninput=e=>{q=e.target.value.trim().toLowerCase();lista()};
+    $('#pkg').onclick=e=>{const b=e.target.closest('[data-g]');if(b){gf=b.dataset.g;lista()}};
+    $('#pkl').onchange=e=>{const c=e.target;if(c.checked)sel.add(c.value);else sel.delete(c.value);$('#ok').textContent=sel.size?`Aggiungi (${sel.size})`:'Aggiungi'};
+    $('#ok').onclick=()=>{for(const id of sel)if(!st.es.includes(id)){st.es.push(id);st.det[id]=detDi(st,id)}sel=new Set();modo='ed';draw()};
+    $('#ind').onclick=()=>{sel=new Set();modo='ed';draw()};lista()});return}
+  const per=st.per==='tutti'?null:new Set(st.per||[]);
+  sheet(`<h4>${nuova?'Nuova scheda':'Modifica scheda'}</h4><div class="frm" style="margin-top:14px"><label style="grid-column:1/-1">Nome della scheda<input class="fld" id="eN" maxlength="40" value="${esc(st.n||'')}" placeholder="Es. Petto e braccia, Scheda di Rayan…"></label></div>
+  <div class="ttl">In quali giorni compare da sola?</div>
+  <div class="gsel" id="eG">${GSL.map((l,i)=>`<button class="tc" data-gd="${GIDX[i]}" aria-pressed="${st.giorni.includes(GIDX[i])}" aria-label="${GL[GIDX[i]]}">${l}</button>`).join('')}</div>
+  <div class="row"><button class="btn" id="eTutti">Tutti i giorni</button><button class="btn" id="eNess">Nessun giorno</button></div>
+  <p class="mut" style="font-size:14px;margin:4px 0 0">${st.giorni.length?(st.giorni.length===7?'Ogni giorno':'Nei giorni scelti')+' trovi già tutti gli esercizi da fare. Se ne salti uno, il giorno dopo vale la regola: +1 ripetizione.':'Senza giorni la usi quando vuoi, con “Falla oggi”.'}</p>
+  <div class="ttl">Esercizi · ${st.es.length}</div>
+  <div id="eL">${st.es.map((eid,i)=>{const e=D.es[eid],d=detDi(st,eid);return `<div class="scr" data-i="${i}"><span class="om s">${omino(animDi(eid,e),G[e.g].c,false)}</span><div class="n"><div class="tl"><b>${i+1}. ${esc(e.n)}</b><button class="ic" data-m="-1" aria-label="Sposta su">↑</button><button class="ic" data-m="1" aria-label="Sposta giù">↓</button><button class="ic" data-rm aria-label="Togli">✕</button></div><div class="ed">${e.t==='k'?'':`<input class="fld" data-k="s" inputmode="numeric" value="${fmt(d.s,0)}" aria-label="Serie"> serie ×`}<input class="fld" data-k="r" inputmode="numeric" value="${fmt(d.r,0)}" aria-label="${e.t==='t'?'Secondi':e.t==='k'?'Minuti':'Ripetizioni'}"> ${e.t==='t'?'sec':e.t==='k'?'min':'rip'}</div></div></div>`}).join('')||'<p class="vuoto">Nessun esercizio: tocca “+ Aggiungi esercizi”.</p>'}</div>
+  <div class="row"><button class="btn pri" id="eAdd">+ Aggiungi esercizi</button></div>
+  ${capo?`<div class="ttl">Squadra</div><label class="sw"><input type="checkbox" id="eSq" ${st.squadra?'checked':''}> Mandala ai ragazzi</label>${st.squadra?`<div class="tchips" id="ePer" style="margin-top:10px"><button class="tc" data-per="tutti" aria-pressed="${!per}">Tutti</button>${giocatori.map(g=>`<button class="tc" data-per="${esc(g.id)}" aria-pressed="${!!per&&per.has(g.id)}">${esc(g.nome)} #${g.num}</button>`).join('')}</div><label class="sw" style="margin-top:10px"><input type="checkbox" id="eIo" ${st.ioNo?'':'checked'}> La faccio anch’io</label>`:''}`:''}
+  <p class="err" id="eE"></p>
+  <div class="acts"><button class="btn pri" id="eOk">Salva scheda</button><button class="btn" id="x">Chiudi senza salvare</button></div>`,()=>{
+   $('#eN').oninput=e=>{st.n=e.target.value};
+   $('#eG').onclick=e=>{const b=e.target.closest('[data-gd]');if(!b)return;const d=+b.dataset.gd;st.giorni=st.giorni.includes(d)?st.giorni.filter(x=>x!==d):[...st.giorni,d];draw()};
+   $('#eTutti').onclick=()=>{st.giorni=[0,1,2,3,4,5,6];draw()};$('#eNess').onclick=()=>{st.giorni=[];draw()};
+   $('#eL').oninput=e=>{const t=e.target;if(!t.dataset.k)return;const eid=st.es[+t.closest('.scr').dataset.i];st.det[eid]=st.det[eid]||detDi(st,eid);st.det[eid][t.dataset.k]=Math.max(0,num(t.value))};
+   $('#eL').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.scr').dataset.i;
+    if(b.hasAttribute('data-rm')){st.es.splice(i,1);draw();return}
+    const j=i+(+b.dataset.m);if(j<0||j>=st.es.length)return;[st.es[i],st.es[j]]=[st.es[j],st.es[i]];draw()};
+   $('#eAdd').onclick=()=>{modo='pick';draw()};
+   $('#eSq')&&($('#eSq').onchange=e=>{st.squadra=e.target.checked;if(st.squadra&&!st.per)st.per='tutti';draw()});
+   $('#eIo')&&($('#eIo').onchange=e=>{st.ioNo=!e.target.checked});
+   $('#ePer')&&($('#ePer').onclick=e=>{const b=e.target.closest('[data-per]');if(!b)return;const id=b.dataset.per;
+    if(id==='tutti')st.per='tutti';else{const s=new Set(st.per==='tutti'?[]:st.per||[]);s.has(id)?s.delete(id):s.add(id);st.per=s.size?[...s]:'tutti'}draw()});
+   $('#x').onclick=()=>{if(!nuova&&D.schede.includes(sc0))apriScheda(sc0.id);else chiudi()};
+   $('#eOk').onclick=()=>{const n=(st.n||'').trim();if(!n){$('#eE').textContent='Scrivi il nome della scheda';$('#eN').focus();return}if(!st.es.length){$('#eE').textContent='Aggiungi almeno un esercizio';return}
+    const det={};for(const eid of st.es){const d=detDi(st,eid);det[eid]={s:Math.max(1,Math.round(d.s)),r:Math.max(1,Math.round(d.r))}}
+    const x=nuova?{id:st.id||'m'+uid(),mia:true}:sc0;
+    Object.assign(x,{n,es:[...st.es],det,giorni:[...st.giorni].sort(),tipo:tipoDi(st.es),at:Date.now(),mia:true});
+    if(x.giorni.length&&!x.da)x.da=OGGI;
+    if(capo&&st.squadra){x.squadra=true;x.per=st.per||'tutti';x.ioNo=!!st.ioNo;x.def={};for(const eid of x.es){const e=D.es[eid];x.def[eid]={n:e.n,g:e.g,t:e.t}}}
+    else{delete x.squadra;delete x.per;delete x.ioNo;delete x.def}
+    if(nuova)D.schede.unshift(x);salva();risincronizza();
+    toast(x.squadra?'Scheda salvata: arriva ai ragazzi con il prossimo salvataggio':'Scheda salvata');apriScheda(x.id)};
+   if(nuova&&!st.n)$('#eN').focus()})};
+ draw()}
 
 /* ---------- PROGRESSI ---------- */
 const REMOTI_INFO={};
@@ -895,7 +1051,6 @@ function graficoPeso(pesi,pob){
 function albero(){
  const es=Object.entries(D.es).map(([id,e])=>({id,...e}));
  $('#albero').innerHTML=`<span class="root">Esercizi · ${es.length}</span><div class="ramo">${GRUPPI.map(g=>{const it=es.filter(e=>e.g===g.id).sort((a,b)=>(a.o??0)-(b.o??0));return `<div class="nodo"><span class="cn"><span class="dot" style="background:${g.c}"></span>${g.n} <span class="mut" style="font-weight:500">${it.length}</span></span><div class="fogl">${it.map(e=>`<button data-ed="${esc(e.id)}" class="${e.off?'off':''}">${esc(e.n)}</button>`).join('')}<button class="add" data-ng="${g.id}">+ Aggiungi</button></div></div>`}).join('')}</div>`;
- $('#schede').innerHTML=schede().map(s=>`<div class="sch"><b>${esc(s.n)}${s.mia?' <small class="mut">· tua</small>':''}</b><p>${s.es.filter(e=>D.es[e]).map(e=>esc(D.es[e].n)).join(' · ')}</p><button class="btn" data-schoggi="${esc(s.id)}">Aggiungi a oggi</button>${s.mia?` <button class="btn del" data-schdel="${esc(s.id)}">Elimina</button>`:''}</div>`).join('');
 }
 
 /* ---------- COACH ---------- */
@@ -1102,7 +1257,7 @@ gz.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.sch){applicaScheda(b.dataset.sch,s);return}
  if(b.id==='gAdd'){apriPicker(s);return}
  if(b.id==='gNew'){apriEs(null,'petto',s);return}
- if(b.id==='gSalvaSch'){const g=giorno(s);sheet(`<h4>Salva come scheda</h4><div class="frm" style="margin-top:14px"><label>Nome della scheda<input class="fld" id="fn" value="${esc((g.tipi.map(t=>TP[t].n).join(' + '))||'La mia scheda')}" autofocus></label></div><div class="acts"><button class="btn pri" id="ok">Salva</button><button class="btn" id="x">Chiudi</button></div>`,()=>{$('#ok').onclick=()=>{D.schede.unshift({id:'m'+uid(),n:$('#fn').value.trim()||'La mia scheda',tipo:g.tipi[0]||'',es:g.voci.map(v=>v.es),mia:true});salva();chiudi();toast('Scheda salvata')};$('#x').onclick=chiudi});return}
+ if(b.id==='gSalvaSch'){const g=giorno(s);sheet(`<h4>Salva come scheda</h4><div class="frm" style="margin-top:14px"><label>Nome della scheda<input class="fld" id="fn" value="${esc((g.tipi.map(t=>TP[t].n).join(' + '))||'La mia scheda')}" autofocus></label></div><div class="acts"><button class="btn pri" id="ok">Salva</button><button class="btn" id="x">Chiudi</button></div>`,()=>{$('#ok').onclick=()=>{const det={};for(const v of g.voci){const e=D.es[v.es];if(!e)continue;const f=CAMPI[e.t][0];det[v.es]={s:v.serie.length,r:Math.max(1,Math.round(Math.max(...v.serie.map(x=>num(x[f])))||1))}}D.schede.unshift({id:'m'+uid(),n:$('#fn').value.trim()||'La mia scheda',tipo:g.tipi[0]||'',es:g.voci.map(v=>v.es).filter(e=>D.es[e]),det,giorni:[],mia:true,at:Date.now()});salva();chiudi();toast('Scheda salvata: la trovi in Schede')};$('#x').onclick=chiudi});return}
  const card=b.closest('.vc');if(!card)return;const g=clona(giorno(s));const vi=g.voci.findIndex(v=>v.id===card.dataset.v);if(vi<0)return;const v=g.voci[vi];const a=b.dataset.a;
  if(a==='ok'){const x=v.serie[+b.closest('tr').dataset.i];x.ok=!x.ok;setGiorno(s,g);b.classList.toggle('on',x.ok);if(x.ok)timer(ob().rec);
   const sum=gz.querySelector('.sum b');if(sum){const ser=g.voci.reduce((t,v)=>t+v.serie.length,0),fat=g.voci.reduce((t,v)=>t+fatte(v).length,0);sum.textContent=fat+'/'+ser;gz.querySelectorAll('.sum b')[1].textContent=g.voci.reduce((t,v)=>t+ripet(v),0)}return}
@@ -1136,6 +1291,9 @@ $('#p-es').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==
  if(b.dataset.ed)apriEs(b.dataset.ed);if(b.dataset.ng)apriEs(null,b.dataset.ng);
  if(b.dataset.schoggi){applicaScheda(b.dataset.schoggi,OGGI)}
  if(b.dataset.schdel){D.schede=D.schede.filter(x=>x.id!==b.dataset.schdel);salva();render()}};
+$('#scNuova').onclick=()=>apriEditor({n:'',es:[],det:{},giorni:[]},true);
+$('#scAgg').onclick=async e=>{const b=e.target;b.textContent='Aggiorno…';try{await schedeCapoGiu(true)}catch(err){toast('Non riuscito: '+err.message)}b.textContent='Aggiorna schede del capo'};
+$('#schLista').onclick=e=>{const b=e.target.closest('[data-scap]');if(b)apriScheda(b.dataset.scap)};
 $('#coach').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.coachsch){applicaScheda(b.dataset.coachsch,OGGI);V.day=OGGI;V.tab='giorno';render()}if(b.dataset.vai){V.tab=b.dataset.vai;V.day=OGGI;render();scrollTo({top:0})}};
 $('#ov').onclick=e=>{if(e.target.id==='ov')chiudi()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)chiudi()});
@@ -1209,9 +1367,10 @@ $('#bSquadra').onclick=apriSquadra;
 $('#bEsci').onclick=async()=>{if(IO&&GH.sporco[IO.id]&&ghOk()&&GH.sync[IO.id]){toast('Salvo su GitHub prima di uscire…');clearTimeout(ghTimer);await ghBackup(false)}chiudiSessione();location.reload()};
 if(!IO){$('.wrap').hidden=true;$('#login').hidden=false;document.body.classList.toggle('chiaro',false);schermataLogin();CFG.then(()=>{if(ghOk()&&!SRV)ghSquadraGiu().then(c=>{if(c&&!$('#lgN').value)schermataLogin()}).catch(()=>{})})}
 else{
+autoSchede(add(OGGI,-1));autoSchede(OGGI);
 {const pn=penalita();if(pn.length)setTimeout(()=>toast('Ieri hai saltato '+pn.join(', ')+': oggi +1 ripetizione'),400)}
 $('#q').value='';$('#ord').value=D.ui.ord;$('#soloUsati').checked=D.ui.solo;chips();render();
-CFG.then(()=>{if(SRV&&!sessCod()){chiudiSessione();location.reload();return}statoGH();ghAvvio()});
+CFG.then(()=>{if(SRV&&!sessCod()){chiudiSessione();location.reload();return}statoGH();ghAvvio();if(IO&&!IO.capo)schedeCapoGiu().catch(()=>{})});
 }
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
