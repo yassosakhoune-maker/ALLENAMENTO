@@ -56,7 +56,7 @@ button{cursor:pointer}
 </style>
 <header class="top">
   <div class="logo">ALLENA<span>.</span>OK</div>
-  <div class="sub"><h1>Diario allenamento</h1><span class="rev">Rev. 2.1.0</span></div>
+  <div class="sub"><h1>Diario allenamento</h1><span class="rev">Rev. 2.2.0</span></div>
   <p class="stato" id="stato">Dati salvati su questo telefono</p>
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-t="grid" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Allenamenti</button>
@@ -72,9 +72,11 @@ button{cursor:pointer}
     <button class="pill" id="bTema"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span>Scuro</span></button>
     <button class="pill" id="bSett">File settimana</button>
     <button class="pill" id="bBackup">Backup</button>
+    <button class="pill" id="bAvvisi" hidden><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Avvisi<span class="nb" id="bdAv" hidden></span></button>
     <button class="pill" id="bSquadra">Squadra</button>
     <button class="pill" id="bEsci">Esci</button>
   </div>
+  <div id="avBan" hidden></div>
   <div class="mese" id="meseNav">
     <button class="rnd" id="prev" aria-label="Mese precedente">‹</button>
     <h3 id="mese">Dicembre 2026</h3>
@@ -241,6 +243,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .scr .tl{display:flex;align-items:flex-start;gap:6px}.scr .tl b{flex:1;min-width:0}
 .gsel{display:flex;gap:5px}
 .gsel .tc{flex:1;min-width:0;padding:7px 0;text-align:center}
+.pill .nb{background:var(--red);color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:0 6px;min-width:20px;line-height:20px;text-align:center}
+#avBan{background:var(--gold);color:#1b1404;border-radius:18px;padding:12px 14px;margin:12px 0 0}
+#avBan b{display:block}#avBan p{margin:4px 0 0}
+#avBan .btn{color:#1b1404;border-color:rgba(0,0,0,.25);background:rgba(255,255,255,.35)}#avBan .btn.pri{background:#1b1404;color:var(--gold);border-color:#1b1404}
+.avm{background:var(--card2);border-radius:16px;padding:10px 14px;margin:8px 0}
+.avm small{display:block;color:var(--mut);font-size:13px;margin-bottom:2px}
 .oggiSc{background:var(--card2);border-radius:16px;padding:10px 14px;margin:12px 0 0;color:var(--mut);font-size:15px}
 .oggiSc b{color:var(--gold)}
 </style>
@@ -372,7 +380,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .cb2 small{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <div id="login" hidden><div class="lg">
- <div class="top"><div class="logo">ALLENA<span>.</span>OK</div><div class="sub"><h1>Squadra</h1><span class="rev">Rev. 2.1.0</span></div></div>
+ <div class="top"><div class="logo">ALLENA<span>.</span>OK</div><div class="sub"><h1>Squadra</h1><span class="rev">Rev. 2.2.0</span></div></div>
  <section class="card" id="lgBox"></section>
 </div></div>
 <div id="ov" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
@@ -692,7 +700,7 @@ function legaGH(){
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='hidden'){try{if(IO)sessionStorage.setItem(VIA,String(Date.now()))}catch(e){}if(IO&&GH.sporco[IO.id]&&ghOk()){clearTimeout(ghTimer);ghBackup(false)}}
- else if(IO){let via=0;try{via=+(sessionStorage.getItem(VIA)||0);sessionStorage.removeItem(VIA)}catch(e){}if(via&&Date.now()-via>MAX_VIA){chiudiSessione();location.reload()}}});
+ else if(IO){if(SRV&&Date.now()-AVV_t>60000)caricaAvvisi().catch(()=>{});let via=0;try{via=+(sessionStorage.getItem(VIA)||0);sessionStorage.removeItem(VIA)}catch(e){}if(via&&Date.now()-via>MAX_VIA){chiudiSessione();location.reload()}}});
 addEventListener('online',()=>{if(IO&&GH.sporco[IO.id]&&ghOk())ghBackup(false)});
 let D;
 function nuovo(){return{v:3,prof:{nome:'',sesso:'m',anno:'',altezza:'',obiettivo:'massa',livello:'principiante',pob:'',freq:3,penal:true},pesi:[],es:Object.fromEntries(BASE.map(([id,n,g,t],i)=>[id,{n,g,t,o:i}])),schede:[],giorni:{},ui:{chiaro:false,cats:GRUPPI.map(g=>g.id),ord:'ordine',solo:false}}}
@@ -978,6 +986,71 @@ function apriEditor(sc0,nuova){
     toast(x.squadra?'Scheda salvata: arriva ai ragazzi con il prossimo salvataggio':'Scheda salvata');apriScheda(x.id)};
    if(nuova&&!st.n)$('#eN').focus()})};
  draw()}
+
+/* ---------- AVVISI DEL CAPO E PROMEMORIA (notifiche) ---------- */
+const LAV='allenaok-avvisi-visti-';
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const daHome=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+let AVV=[],AVV_t=0;
+function avVisto(){try{return +(localStorage.getItem(LAV+IO.id)||0)}catch(e){return 0}}
+function avSegna(){try{localStorage.setItem(LAV+IO.id,String(Date.now()))}catch(e){}}
+function avNuovi(){const v=avVisto();return AVV.filter(a=>a.at>v&&a.da!==IO.nome)}
+function badgeAvvisi(){const nv=avNuovi(),ban=$('#avBan');$('#bdAv').hidden=!nv.length;$('#bdAv').textContent=nv.length;
+ if(!nv.length){ban.hidden=true;return}const a=nv[0];
+ ban.innerHTML=`<b>Avviso da ${esc(a.da)}${nv.length>1?' · '+nv.length+' nuovi':''}</b><p>${esc(a.testo)}</p><div class="row" style="margin:8px 0 0"><button class="btn pri" id="avOk">Ok, letto</button>${nv.length>1?'<button class="btn" id="avTutti">Leggi tutti</button>':''}</div>`;ban.hidden=false;
+ $('#avOk').onclick=()=>{avSegna();badgeAvvisi()};$('#avTutti')&&($('#avTutti').onclick=apriAvvisi)}
+async function caricaAvvisi(){if(!SRV||!IO||!sessCod())return;const r=await srv({azione:'avvisi'});AVV=r.l||[];AVV_t=Date.now();badgeAvvisi()}
+const b64uDec=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');s+='==='.slice((s.length+3)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function swPronto(){if(!('serviceWorker' in navigator))return null;try{if(!await navigator.serviceWorker.getRegistration())await navigator.serviceWorker.register('sw.js');return await navigator.serviceWorker.ready}catch(e){return null}}
+async function statoPush(){if(!SRV)return{st:'noserver'};if(IOS&&!daHome())return{st:'ioshome'};if(!pushOk())return{st:'no'};
+ if(Notification.permission==='denied')return{st:'bloccate'};const reg=await swPronto();if(!reg)return{st:'no'};
+ const sub=await reg.pushManager.getSubscription();if(!sub||Notification.permission!=='granted')return{st:'spente'};
+ const r=await srv({azione:'push-stato',endpoint:sub.endpoint});return r.iscritto?{st:'attive',sub,ora:r.ora,sempre:r.sempre}:{st:'spente',sub}}
+async function attivaPush(ora,sempre){const p=await Notification.requestPermission();if(p!=='granted')throw new Error(p==='denied'?'hai bloccato le notifiche':'non hai dato il permesso');
+ const reg=await swPronto();if(!reg)throw new Error('questo browser non può ricevere notifiche');
+ let sub=await reg.pushManager.getSubscription();if(!sub){const k=await srv({azione:'push-chiave'});sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uDec(k.chiave)})}
+ await srv({azione:'iscrivi',sub:sub.toJSON(),ora,sempre});return sub}
+function apriAvvisi(){avSegna();badgeAvvisi();const capo=IO.capo,gioc=SQ.g.filter(x=>!x.capo),nc=esc(nomeCapo());let per='tutti';
+ sheet(`<h4>Avvisi e promemoria</h4>
+ <div class="sug" id="pmBox"><b>Promemoria per allenarti</b><p class="mut" style="margin:4px 0 0">Controllo…</p></div>
+ ${capo?`<div class="gr">Manda un avviso alla squadra</div>
+ <div class="tchips" id="avPre">${['Oggi ci si allena, niente scuse! 💪','Ricordatevi la scheda di oggi.','Domani allenamento tutti insieme.','Chi salta oggi, domani fa +1 ripetizione!'].map(t=>`<button class="tc" data-pre="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+ <textarea class="fld" id="avT" maxlength="240" placeholder="Scrivi il messaggio…" style="margin-top:10px;max-width:none"></textarea>
+ <div class="tchips" id="avPer" style="margin-top:10px"></div>
+ <label class="sw" style="margin-top:10px"><input type="checkbox" id="avPig"> Solo a chi oggi non si è ancora allenato</label>
+ <div class="row"><button class="btn pri" id="avInv">Manda avviso</button></div><p class="mut" id="avEs" style="font-size:14px;margin:6px 0 0"></p>`:''}
+ <div class="gr">${capo?'Avvisi mandati':'Avvisi di '+nc}</div><div id="avL"><p class="mut">Carico…</p></div>
+ <div class="acts"><button class="btn" id="x">Chiudi</button></div>`,()=>{
+  $('#x').onclick=chiudi;
+  const lista=()=>{$('#avL').innerHTML=AVV.map(a=>`<div class="avm"><small>${esc(a.da)} · ${new Date(a.at).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${capo&&Array.isArray(a.per)?' · a '+esc(a.per.map(id=>(SQ.g.find(x=>x.id===id)||{nome:id}).nome).join(', ')):''}</small>${esc(a.testo)}</div>`).join('')||'<p class="vuoto">Nessun avviso.</p>'};
+  caricaAvvisi().then(()=>{avSegna();badgeAvvisi();lista()}).catch(e=>{$('#avL').innerHTML='<p class="err">'+esc(e.message)+'</p>'});
+  const oraSel=o=>`<label class="frm" style="display:block;margin-top:10px"><span class="mut" style="font-size:14px">A che ora te lo ricordo?</span><select class="fld" id="pmOra" style="margin-top:6px">${Array.from({length:18},(_,i)=>i+6).map(h=>`<option value="${h}" ${h===o?'selected':''}>alle ${h}:00</option>`).join('')}</select></label>`;
+  const box=async()=>{const b=$('#pmBox');if(!b)return;let s;try{s=await statoPush()}catch(e){s={st:'errore',err:e.message}}
+   const tit='<b>Promemoria per allenarti</b>',spiega=`<p class="mut" style="margin:4px 0 0">Ti arriva una notifica all’ora che scegli nei giorni in cui hai una scheda o esercizi in programma, se non hai ancora finito. Ti arrivano anche gli avvisi${capo?'':' di '+nc}.</p>`;
+   const P=t=>`<p class="mut" style="margin:4px 0 0">${t}</p>`;
+   if(s.st==='noserver'){b.innerHTML=tit+P('I promemoria funzionano quando l’app è collegata al server della squadra.');return}
+   if(s.st==='ioshome'){b.innerHTML=tit+P('Su iPhone le notifiche arrivano solo se apri Allena.ok <b>dall’icona sulla schermata Home</b> (serve iOS 16.4 o più nuovo). In Safari tocca Condividi › Aggiungi alla schermata Home, apri l’app da lì e torna qui.');return}
+   if(s.st==='no'){b.innerHTML=tit+P('Questo browser non può ricevere notifiche. Su Android usa Chrome, su iPhone apri l’app dall’icona sulla schermata Home.');return}
+   if(s.st==='bloccate'){b.innerHTML=tit+P('Le notifiche sono bloccate su questo telefono. iPhone: Impostazioni › Notifiche › Allena.ok › Consenti notifiche. Android: tieni premuta l’icona › Informazioni app › Notifiche. Poi riapri questa pagina.');return}
+   if(s.st==='errore'){b.innerHTML=tit+`<p class="err">${esc(s.err)}</p><div class="row"><button class="btn" id="pmRi">Riprova</button></div>`;$('#pmRi').onclick=box;return}
+   const on=s.st==='attive';
+   b.innerHTML=tit+(on?P('<b style="color:var(--gold)">Attivi su questo telefono ✓</b>'):spiega)+oraSel(on?s.ora:18)+`<label class="sw" style="margin-top:10px"><input type="checkbox" id="pmSem" ${s.sempre?'checked':''}> Ricordamelo ogni giorno, anche senza scheda</label>
+    <div class="row">${on?'<button class="btn pri" id="pmSal">Salva</button><button class="btn" id="pmPro">Manda una prova</button><button class="btn del" id="pmOff">Disattiva</button>':'<button class="btn pri" id="pmOn">Attiva i promemoria</button>'}</div><p class="mut" id="pmEs" style="font-size:14px;margin:6px 0 0"></p>`;
+   const es=t=>$('#pmEs').textContent=t;const val=()=>[+$('#pmOra').value,$('#pmSem').checked];
+   $('#pmOn')&&($('#pmOn').onclick=async e=>{e.target.disabled=true;es('Attivo…');try{await attivaPush(...val());toast('Promemoria attivi');box()}catch(err){es('Non riuscito: '+err.message);e.target.disabled=false}});
+   $('#pmSal')&&($('#pmSal').onclick=async()=>{es('Salvo…');try{await srv({azione:'iscrivi',sub:s.sub.toJSON(),ora:val()[0],sempre:val()[1]});es('Salvato: te lo ricordo alle '+val()[0]+':00')}catch(err){es('Non riuscito: '+err.message)}});
+   $('#pmPro')&&($('#pmPro').onclick=async()=>{es('Mando…');try{const r=await srv({azione:'push-prova',endpoint:s.sub.endpoint});es(r.inviati?'Mandata: tra pochi secondi deve arrivare la notifica.':'Non è partita: disattiva e riattiva i promemoria.')}catch(err){es('Non riuscito: '+err.message)}});
+   $('#pmOff')&&($('#pmOff').onclick=async()=>{es('Disattivo…');try{await srv({azione:'disiscrivi',endpoint:s.sub.endpoint});await s.sub.unsubscribe().catch(()=>{});toast('Promemoria disattivati');box()}catch(err){es('Non riuscito: '+err.message)}})};
+  box();
+  if(!capo)return;
+  const perDraw=()=>{$('#avPer').innerHTML=`<button class="tc" data-per="tutti" aria-pressed="${per==='tutti'}">Tutti</button>`+gioc.map(g=>`<button class="tc" data-per="${esc(g.id)}" aria-pressed="${per!=='tutti'&&per.includes(g.id)}">${esc(g.nome)} #${g.num}</button>`).join('')};perDraw();
+  $('#avPer').onclick=e=>{const b=e.target.closest('[data-per]');if(!b)return;const id=b.dataset.per;if(id==='tutti')per='tutti';else{const s=new Set(per==='tutti'?[]:per);s.has(id)?s.delete(id):s.add(id);per=s.size?[...s]:'tutti'}perDraw()};
+  $('#avPre').onclick=e=>{const b=e.target.closest('[data-pre]');if(b){$('#avT').value=b.dataset.pre;$('#avT').focus()}};
+  $('#avInv').onclick=async e=>{const t=$('#avT').value.trim();if(!t){$('#avEs').textContent='Scrivi il messaggio';return}e.target.disabled=true;$('#avEs').textContent='Mando…';
+   try{const r=await srv({azione:'avvisa',testo:t,per,pigri:$('#avPig').checked});
+    $('#avEs').textContent=!r.a.length?'Si sono già allenati tutti oggi: nessun avviso mandato.':'Mandato a '+r.a.join(', ')+'. '+(r.inviati?'Notifica arrivata su '+r.inviati+(r.inviati===1?' telefono':' telefoni')+'.':'Nessuno ha ancora attivato i promemoria: lo leggeranno quando aprono l’app.');
+    if(r.a.length)$('#avT').value='';await caricaAvvisi();lista()}catch(err){$('#avEs').textContent='Non riuscito: '+err.message}e.target.disabled=false}})}
 
 /* ---------- PROGRESSI ---------- */
 const REMOTI_INFO={};
@@ -1364,13 +1437,14 @@ function apriSquadra(){
  })};dis();
 }
 $('#bSquadra').onclick=apriSquadra;
+$('#bAvvisi').onclick=apriAvvisi;
 $('#bEsci').onclick=async()=>{if(IO&&GH.sporco[IO.id]&&ghOk()&&GH.sync[IO.id]){toast('Salvo su GitHub prima di uscire…');clearTimeout(ghTimer);await ghBackup(false)}chiudiSessione();location.reload()};
 if(!IO){$('.wrap').hidden=true;$('#login').hidden=false;document.body.classList.toggle('chiaro',false);schermataLogin();CFG.then(()=>{if(ghOk()&&!SRV)ghSquadraGiu().then(c=>{if(c&&!$('#lgN').value)schermataLogin()}).catch(()=>{})})}
 else{
 autoSchede(add(OGGI,-1));autoSchede(OGGI);
 {const pn=penalita();if(pn.length)setTimeout(()=>toast('Ieri hai saltato '+pn.join(', ')+': oggi +1 ripetizione'),400)}
 $('#q').value='';$('#ord').value=D.ui.ord;$('#soloUsati').checked=D.ui.solo;chips();render();
-CFG.then(()=>{if(SRV&&!sessCod()){chiudiSessione();location.reload();return}statoGH();ghAvvio();if(IO&&!IO.capo)schedeCapoGiu().catch(()=>{})});
+CFG.then(()=>{if(SRV&&!sessCod()){chiudiSessione();location.reload();return}statoGH();ghAvvio();if(IO&&!IO.capo)schedeCapoGiu().catch(()=>{});if(SRV){$('#bAvvisi').hidden=false;caricaAvvisi().catch(()=>{})}});
 }
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
